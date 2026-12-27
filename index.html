@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <title>千頁文庫</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="reader.css">
+  <script src="reader.js" defer></script>
+</head>
+<body>
+  <main id="gate">
+    <div class="exlibris">
+      <img src="mark.svg" alt="" width="60" height="60">
+      <h1>千頁文庫</h1>
+      <div class="rule"></div>
+      <p id="notice" role="status">開啟中…</p>
+      <form hidden id="unlock">
+        <input id="pass" type="password" autocomplete="off" placeholder="私人連結或閱讀金鑰" aria-label="私人連結或閱讀金鑰" required>
+        <button class="primary">開啟文庫</button>
+      </form>
+    </div>
+  </main>
+  <div hidden id="app">
+    <header>
+      <button class="brand" data-act="shelf"><img src="mark.svg" alt="" width="35" height="35">千頁文庫</button>
+      <nav id="nav" aria-label="文庫"></nav>
+      <div class="utilities" id="util"></div>
+    </header>
+    <div id="view"></div>
+  </div>
+  <dialog id="modal"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <noscript>請在瀏覽器啟用 JavaScript 以開啟加密文庫。</noscript>
+</body>
+</html>
