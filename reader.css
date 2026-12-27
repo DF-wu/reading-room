@@ -118,7 +118,8 @@ footer button:nth-child(2) { color:var(--quiet); font-size:14px }
 .details p { line-height:1.9; margin-top:8px; font-size:16px }
 .details h2 { color:var(--red); gap:9px; margin:32px 0 0; padding-bottom:12px; border-bottom:1px solid var(--line) }
 .details h3 { font-size:20px }
-.details section { padding:20px 0; border-bottom:1px solid var(--line) }
+.details section { padding:20px 0; border-bottom:1px solid var(--line); scroll-margin-top:calc(var(--bar) + 64px) }
+.details section p { white-space:pre-line }
 .details section img { width:100px; height:132px; object-fit:contain }
 .collection { max-width:1340px; margin:auto; padding:44px clamp(26px,5vw,84px) 80px }
 .page .collection { padding:22px clamp(26px,4vw,68px) 80px }

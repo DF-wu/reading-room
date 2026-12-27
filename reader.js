@@ -84,9 +84,8 @@ async function unlock(input) {
     catalog = await openFile("catalog");
   } catch (error) {
     key = null;
-    $("#notice").textContent = !input && !raw && error.name !== "OperationError"
-      ? "無法讀取文庫，請確認網路後重試。"
-      : input || error.name === "OperationError" ? "無法解鎖，請確認私人連結是否完整。" : "請用私人連結開啟文庫。";
+    $("#notice").textContent = error.message === "invalid" || error.name === "OperationError"
+      ? "無法解鎖，請確認私人連結是否完整。" : "無法讀取文庫，請確認網路後重試。";
     form.hidden = false;
     return;
   }
@@ -200,9 +199,11 @@ function contents() {
     </select>${icon("chevron-down")}</label>
     <div class="toc-label">章節目錄 ${tool("download", "download", "下載本卷 EPUB")}</div>
     <div class="chapters">${book.chapters.map((c,i) => {
-      const [, title] = splitTitle(c.title);
+      const [label, title] = splitTitle(c.title);
+      const numeral = label === "序章" ? "序" : ["尾聲","終章"].includes(label) ? "終" :
+        pad(i + (splitTitle(book.chapters[0].title)[0] === "序章" ? 0 : 1));
       return `<button data-act="chapter" data-i="${i}" title="${html(c.title)}" ${state.c === i ? 'aria-current="location"' : ""}>
-        <small>${pad(i+1)}</small><span>${html(title)}</span>${marked(i) ? icon("bookmark") : ""}
+        <small>${numeral}</small><span>${html(title)}</span>${marked(i) ? icon("bookmark") : ""}
       </button>`;
     }).join("")}</div>
     <div class="progress"><label for="meter">本卷進度 <span id="percent"></span></label>
@@ -250,10 +251,11 @@ function shelf() {
   return `<div class="collection">
     <div class="heading"><h1>我的書架</h1><span>${catalog.worlds.length} 套作品</span></div>
     <div class="shelves">${catalog.worlds.map((w,i) => {
-      const current = w.books[state.recent[i]?.v ?? 1];
+      const recent = state.recent[i];
+      const current = w.books[recent?.v ?? 1];
       return `<button data-act="world" data-i="${i}">
         <div class="cover">${picture(current.cover)}</div>
-        <h2>${html(w.name)}</h2><small>${w.books.length} 卷　${html(w.genres[0])}</small>
+        <h2>${html(w.name)}</h2><small>${w.books.length} 卷　${recent ? "續讀" + volume(current.number) : html(w.genres[0])}</small>
       </button>`;
     }).join("")}</div>
   </div>`;
@@ -266,17 +268,20 @@ function lore() {
       <p>${html(world.summary)}</p></div>
     </div>
     ${[["world","世界觀","globe"],["characters","登場人物","users"]].map(([group,name,svg]) =>
-      `<h2>${icon(svg)}${name}</h2>${world[group].map(item => {
-        const pictureId = group === "characters" && catalog.gallery.find(g => g.world === world.id && g.category === "人物" &&
-          g.title.split("｜")[0] === item.title)?.id;
-        return `<section>${pictureId ? `<button data-act="photo" data-id="${pictureId}">${picture(pictureId)}</button>` : ""}
+      `<h2>${icon(svg)}${name}</h2>${world[group].map((item,i) => {
+        const pictureId = item.portrait;
+        return `<section id="${group}-${i}">${pictureId ? `<button data-act="photo" data-id="${pictureId}">${picture(pictureId)}</button>` : ""}
           <div><h3>${html(item.title)}</h3><p>${html(item.body)}</p></div></section>`;
       }).join("")}`).join("")}
   </div>`;
 }
 
+function bookImages() {
+  return [book.cover, ...book.chapters.flatMap(c => c.images)].map(id => images.get(id));
+}
+
 function selectedImages() {
-  if (galleryFilter === "本卷") return [book.cover, ...book.chapters.flatMap(c => c.images)].map(id => images.get(id));
+  if (galleryFilter === "本卷") return bookImages();
   return catalog.gallery.filter(g => g.world === world.id && (galleryFilter === "全部" || g.category === galleryFilter));
 }
 
@@ -434,9 +439,11 @@ function search(query) {
         });
       }
     });
-    if (query && w.characters.some(c => c.title.toLocaleLowerCase().includes(query))) {
-      list.push(`<button data-act="character" data-w="${i}"><span><small>人物設定</small>${html(w.name)}</span>${icon("users")}</button>`);
-    }
+    if (query) w.characters.forEach((person,k) => {
+      if (person.title.toLocaleLowerCase().includes(query)) {
+        list.push(`<button data-act="character" data-w="${i}" data-i="${k}"><span><small>${html(w.name)}　人物設定</small>${html(person.title)}</span>${icon("users")}</button>`);
+      }
+    });
   });
   $("#results").innerHTML = list.join("") || "<p>找不到符合的作品或章節。</p>";
 }
@@ -513,7 +520,12 @@ document.addEventListener("click", e => {
     case "chapter": navigate("read", state.w, state.v, +i, 0); break;
     case "world": openWorld(+i); break;
     case "jump": navigate("read", +w, +v, +i, +pos); break;
-    case "character": navigate("lore", +w, state.recent[w]?.v ?? 1, 0, 0); break;
+    case "character": {
+      const recent = state.recent[w] || {v:1, c:0, pos:0};
+      navigate("lore", +w, recent.v, recent.c, recent.pos);
+      $("#characters-" + i).scrollIntoView();
+      break;
+    }
     case "switch": chooseWorld(); break;
     case "prev": turn(-1); break;
     case "next": turn(1); break;
@@ -537,7 +549,8 @@ document.addEventListener("click", e => {
     case "minus": resize(-1); break;
     case "filter": galleryFilter = button.textContent; render(); break;
     case "photo":
-      slides = section === "gallery" ? selectedImages() : catalog.gallery.filter(g => g.world === world.id);
+      slides = section === "read" ? bookImages() : section === "gallery" ? selectedImages() :
+        catalog.gallery.filter(g => g.world === world.id);
       showSlide(slides.findIndex(g => g.id === id));
       break;
     case "left": showSlide(slide-1); break;
